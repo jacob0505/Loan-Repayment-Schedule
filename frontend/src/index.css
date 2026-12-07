@@ -328,7 +328,7 @@ tbody tr:hover { background: var(--row-hover); }
 .btn-ghost:hover:not(:disabled) { background: var(--row-hover); }
 .btn-ghost:disabled { opacity: 0.45; cursor: not-allowed; }
 
-.sched-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+.sched-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
 .sched-summary > div {
   padding: 10px 12px;
   background: var(--field-bg);
@@ -404,6 +404,7 @@ tbody tr:hover { background: var(--row-hover); }
   .layout { grid-template-columns: 1fr; }
   aside { position: static; }
   .summary { grid-template-columns: repeat(2, 1fr); }
+  .sched-summary { grid-template-columns: repeat(2, 1fr); }
   .toolbar { justify-content: flex-start; }
 }
 @media (max-width: 560px) {
