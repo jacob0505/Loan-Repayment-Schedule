@@ -6,13 +6,38 @@ import { defaultStartDate } from "../schedule";
 const initial = {
   carPrice: "120000",
   downPayment: "20000",
+  interestType: "reducing", // "reducing" = 餘額遞減 | "flat" = 平息
   annualInterestRate: "5",
   years: "5",
   startDate: defaultStartDate(), // 選填；清空的話還款表不顯示日期
 };
 
+/** 將平息年利率 (Flat Rate %) 換算為等效的餘額遞減年利率 (Reducing Balance Nominal Rate %) */
+function flatToReducingAnnualRate(flatRatePct, termMonths) {
+  const flat = Number(flatRatePct) / 100;
+  if (flat <= 0 || termMonths <= 0) return 0;
+
+  // 平息每月固定還款係數：(1 + flat * (termMonths / 12)) / termMonths
+  const targetPmtRatio = (1 + flat * (termMonths / 12)) / termMonths;
+
+  // 二分法求解月利率 r：r / (1 - (1 + r)^-n) = targetPmtRatio
+  let low = 0;
+  let high = 1;
+  for (let i = 0; i < 60; i++) {
+    const mid = (low + high) / 2;
+    const pmtRatio = mid / (1 - Math.pow(1 + mid, -termMonths));
+    if (pmtRatio < targetPmtRatio) {
+      low = mid;
+    } else {
+      high = mid;
+    }
+  }
+  const monthlyRate = (low + high) / 2;
+  return monthlyRate * 12 * 100;
+}
+
 export default function LoanForm({ onSubmit, loading, fieldErrors }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [form, setForm] = useState(initial);
 
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
@@ -24,12 +49,22 @@ export default function LoanForm({ onSubmit, loading, fieldErrors }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    onSubmit({
-      carPrice: Number(form.carPrice),
-      downPayment: Number(form.downPayment),
-      annualInterestRate: Number(form.annualInterestRate),
-      termMonths: Math.round(Number(form.years) * 12),
-    }, { startDate: form.startDate }); // 日期只在前端使用，不送給後端
+    const termMonths = Math.round(Number(form.years) * 12);
+    const rawRate = Number(form.annualInterestRate);
+    const effectiveNominalRate =
+      form.interestType === "flat"
+        ? flatToReducingAnnualRate(rawRate, termMonths)
+        : rawRate;
+
+    onSubmit(
+      {
+        carPrice: Number(form.carPrice),
+        downPayment: Number(form.downPayment),
+        annualInterestRate: Number(effectiveNominalRate.toFixed(6)),
+        termMonths,
+      },
+      { startDate: form.startDate, interestType: form.interestType } // 日期與計息方式只在前端使用
+    );
   };
 
   const field = (key, errorKey, label, props = {}) => (
@@ -51,6 +86,8 @@ export default function LoanForm({ onSubmit, loading, fieldErrors }) {
     </label>
   );
 
+  const isZh = lang === "zh";
+
   return (
     <form className="card form" onSubmit={handleSubmit}>
       <h2>{t("form.title")}</h2>
@@ -62,6 +99,27 @@ export default function LoanForm({ onSubmit, loading, fieldErrors }) {
         min: 0,
         step: "any",
       })}
+
+      <div className="field">
+        <span>{isZh ? "計息方式" : "Interest type"}</span>
+        <div className="segmented">
+          <button
+            type="button"
+            className={form.interestType === "reducing" ? "active" : ""}
+            onClick={() => setForm({ ...form, interestType: "reducing" })}
+          >
+            {isZh ? "餘額遞減" : "Reducing Balance"}
+          </button>
+          <button
+            type="button"
+            className={form.interestType === "flat" ? "active" : ""}
+            onClick={() => setForm({ ...form, interestType: "flat" })}
+          >
+            {isZh ? "平息 (Flat)" : "Flat Rate"}
+          </button>
+        </div>
+      </div>
+
       {field("annualInterestRate", "annualInterestRate", t("form.rate"), {
         min: 0,
         max: 100,

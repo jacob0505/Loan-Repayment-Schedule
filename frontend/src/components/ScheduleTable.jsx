@@ -4,6 +4,7 @@ import { useI18n } from "../i18n/useI18n";
 import {
   buildRows,
   columnLabels,
+  computeEir,
   downloadCsv,
   findNextIndex,
   formatDate,
@@ -14,37 +15,6 @@ import { DownloadIcon, FileTextIcon } from "./icons";
 
 const PAGE_SIZES =[12, 24, 60, 0]; // 0 = 全部
 
-/** Compute annualized Effective Interest Rate (EIR) from amortization rows */
-function computeEir(rows) {
-  if (!rows.length) return 0;
-  const principal = Number(rows[0].opening) || 0;
-  if (principal <= 0) return 0;
-
-  const totalPaid = rows.reduce((sum, r) => sum + (Number(r.payment) || 0), 0);
-  if (totalPaid <= principal) return 0;
-
-  // Solve PV(r) = principal using binary search over monthly rate r in [0, 1]
-  let low = 0;
-  let high = 1;
-  for (let iter = 0; iter < 60; iter++) {
-    const mid = (low + high) / 2;
-    let pv = 0;
-    let discount = 1;
-    for (let i = 0; i < rows.length; i++) {
-      discount *= 1 + mid;
-      pv += (Number(rows[i].payment) || 0) / discount;
-    }
-    if (pv > principal) {
-      low = mid;
-    } else {
-      high = mid;
-    }
-  }
-
-  const monthlyRate = (low + high) / 2;
-  // Compounded annual EIR: (1 + r_monthly)^12 - 1
-  return (Math.pow(1 + monthlyRate, 12) - 1) * 100;
-}
 
 /** 每月還款明細：分頁表格 + 累計摘要 + CSV / PDF 匯出 */
 export default function ScheduleTable({ data, meta }) {

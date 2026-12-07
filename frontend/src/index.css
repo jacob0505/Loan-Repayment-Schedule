@@ -238,6 +238,10 @@ button:disabled { cursor: wait; }
 
 /* ============ 表單 ============ */
 .form { display: flex; flex-direction: column; gap: 12px; }
+.form .segmented button {
+  flex: 1;
+  justify-content: center;
+}
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
 .field span { color: var(--muted); }
 .field input {

@@ -1,6 +1,4 @@
 // 還款明細表：資料整理、日期計算、CSV 下載、PDF（列印）匯出。
-// 計算本身仍由後端完成（Reducing Balance，最後一期吸收四捨五入尾數），
-// 這裡只負責把後端結果整理成明細列，不會重算金額。
 import { CURRENCY, money, num } from "./format";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -77,6 +75,36 @@ export function summarize(rows) {
   };
 }
 
+/** 計算複利有效年利率 EIR (%)：從每期還款額折現反推月利率，再 12 個月複利年化 */
+export function computeEir(rows) {
+  if (!rows.length) return 0;
+  const principal = Number(rows[0].opening) || 0;
+  if (principal <= 0) return 0;
+
+  const totalPaid = rows.reduce((sum, r) => sum + (Number(r.payment) || 0), 0);
+  if (totalPaid <= principal) return 0;
+
+  let low = 0;
+  let high = 1;
+  for (let iter = 0; iter < 60; iter++) {
+    const mid = (low + high) / 2;
+    let pv = 0;
+    let discount = 1;
+    for (let i = 0; i < rows.length; i++) {
+      discount *= 1 + mid;
+      pv += (Number(rows[i].payment) || 0) / discount;
+    }
+    if (pv > principal) {
+      low = mid;
+    } else {
+      high = mid;
+    }
+  }
+
+  const monthlyRate = (low + high) / 2;
+  return (Math.pow(1 + monthlyRate, 12) - 1) * 100;
+}
+
 /** 下一期（今天或之後的第一個還款日）的位置；沒有填日期或已還完則回傳 -1 */
 export function findNextIndex(rows) {
   if (!rows.length || !rows[0].date) return -1;
@@ -132,7 +160,6 @@ export function downloadCsv({ rows, t }) {
 }
 
 // ============ PDF（用瀏覽器列印 → 另存為 PDF） ============
-// 不用額外套件：瀏覽器內建的中文字型可以直接顯示，jsPDF 要自己嵌入中文字型。
 
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -144,7 +171,7 @@ body { margin: 0; color: #17203a; font-size: 11px; line-height: 1.45;
   font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
   -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 h1 { font-size: 18px; margin: 0 0 10px; }
-.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 10px; margin-bottom: 10px; }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 10px; margin-bottom: 10px; }
 .grid div { border: 1px solid #d5dcec; border-radius: 6px; padding: 5px 8px; }
 .grid span { display: block; color: #55607a; font-size: 10px; }
 .grid strong { font-size: 12px; }
@@ -161,21 +188,26 @@ tfoot td { font-weight: 700; background: #f2f5fb; border-top: 2px solid #17203a;
 .foot { margin-top: 10px; color: #55607a; font-size: 10px; }
 `;
 
-function buildPrintHtml({ rows, totals, meta, data, t, lang }) {
+function buildPrintHtml({ rows, totals, eir, meta, data, t, lang }) {
   const h = columnLabels(t, true);
+  const resolvedEir = typeof eir === "number" ? eir : computeEir(rows);
+  const eirLabel = lang === "zh" ? "實際年利率 (EIR)" : "Effective Interest Rate (EIR)";
+
   const info = [
     [t("form.carPrice"), money(meta.carPrice)],
     [t("form.downPayment"), money(meta.downPayment)],
     [t("form.loanAmount"), money(data.loanAmount)],
-    [t("form.rate"), meta.annualInterestRate],
+    [t("form.rate"), `${meta.annualInterestRate}%`],
     [t("form.years"), t("sched.termMonths", { n: meta.termMonths })],
     [t("sched.firstPayment"), formatDate(rows[0]?.date, lang)],
     [t("summary.monthly"), money(data.monthlyPayment)],
+    [eirLabel, `${resolvedEir.toFixed(2)}%`],
   ];
   const sums = [
     [t("sched.totalPrincipal"), money(totals.principal)],
     [t("sched.totalInterest"), money(totals.interest)],
     [t("sched.totalPayment"), money(totals.payment)],
+    [eirLabel, `${resolvedEir.toFixed(2)}%`],
   ];
   const box = ([label, value], cls = "") =>
     `<div class="${cls}"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`;
@@ -207,7 +239,6 @@ function buildPrintHtml({ rows, totals, meta, data, t, lang }) {
 }
 
 export function printSchedule(args) {
-  // 用隱藏的 iframe 列印，不會被瀏覽器的彈出視窗封鎖
   const iframe = document.createElement("iframe");
   iframe.setAttribute("aria-hidden", "true");
   iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
@@ -221,7 +252,7 @@ export function printSchedule(args) {
   const win = iframe.contentWindow;
   const cleanup = () => iframe.remove();
   win.addEventListener("afterprint", () => setTimeout(cleanup, 300), { once: true });
-  setTimeout(cleanup, 120000); // 有些瀏覽器不會觸發 afterprint，保險起見
+  setTimeout(cleanup, 120000);
   setTimeout(() => {
     win.focus();
     win.print();
