@@ -209,9 +209,84 @@ tr { page-break-inside: avoid; }
 tr.final td { font-weight: 700; background: #fdf1dc; }
 tfoot td { font-weight: 700; background: #f2f5fb; border-top: 2px solid #17203a; }
 .foot { margin-top: 10px; color: #55607a; font-size: 10px; }
+.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; break-inside: avoid; }
+.chart-card { border: 1px solid #d5dcec; border-radius: 6px; padding: 6px 8px; }
+.chart-card h3 { margin: 0 0 4px; font-size: 11px; }
+.chart-card svg { width: 100%; height: auto; display: block; }
+.legend { font-size: 10px; color: #55607a; margin-top: 2px; }
+.legend i { display: inline-block; width: 8px; height: 8px; margin: 0 4px 0 8px; border-radius: 2px; }
+.legend i:first-child { margin-left: 0; }
+.no-print { padding: 10px; text-align: center; }
+.no-print button { font-size: 16px; padding: 10px 18px; border: 0; border-radius: 8px; background: #3b6bef; color: #fff; }
+@media print { .no-print { display: none; } }
 `;
 
-function buildPrintHtml({ rows, totals, eir, meta, data, t, lang }) {
+// ===== PDF 圖表（純 SVG，列印時是向量圖，不需要額外套件） =====
+const fmtK = (v) => (v >= 1000 ? `${+(v / 1000).toFixed(1)}k` : String(Math.round(v)));
+const f1 = (v) => v.toFixed(1);
+
+function niceMax(v) {
+  if (!(v > 0)) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  const n = v / p;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+}
+
+function buildChartsHtml(rows, t) {
+  const n = rows.length;
+  if (n < 2) return "";
+  const W = 360, H = 180, L = 40, R = 8, T = 8, B = 22;
+  const pw = W - L - R, ph = H - T - B;
+  const x = (i) => L + (i / (n - 1)) * pw;
+
+  const frame = (max) => {
+    const y = (v) => T + ph - (v / max) * ph;
+    let g = "";
+    for (let k = 0; k <= 4; k++) {
+      const v = (max * k) / 4;
+      g += `<line x1="${L}" x2="${W - R}" y1="${f1(y(v))}" y2="${f1(y(v))}" stroke="#e1e6f2"/>` +
+        `<text x="${L - 4}" y="${f1(y(v) + 3)}" text-anchor="end" font-size="8" fill="#55607a">${fmtK(v)}</text>`;
+    }
+    const step = Math.max(1, Math.ceil(n / 6));
+    for (let i = 0; i < n; i += step) {
+      g += `<text x="${f1(x(i))}" y="${H - 8}" text-anchor="middle" font-size="8" fill="#55607a">${rows[i].period}</text>`;
+    }
+    return { y, g };
+  };
+
+  // 圖 1：本金 vs 利息（堆疊面積）
+  const max1 = niceMax(Math.max(...rows.map((r) => r.principal + r.interest)));
+  const a = frame(max1);
+  const pLine = rows.map((r, i) => `${f1(x(i))},${f1(a.y(r.principal))}`);
+  const tLine = rows.map((r, i) => `${f1(x(i))},${f1(a.y(r.principal + r.interest))}`);
+  const pArea = `M${f1(x(0))},${f1(a.y(0))} L${pLine.join(" L")} L${f1(x(n - 1))},${f1(a.y(0))} Z`;
+  const iArea = `M${tLine.join(" L")} L${[...pLine].reverse().join(" L")} Z`;
+  const svg1 = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${a.g}` +
+    `<path d="${pArea}" fill="#3b6bef" fill-opacity="0.6"/><path d="${iArea}" fill="#d97706" fill-opacity="0.75"/></svg>`;
+
+  // 圖 2：剩餘結餘（折線）
+  const max2 = niceMax(rows[0].opening);
+  const b = frame(max2);
+  const bLine = rows.map((r, i) => `${f1(x(i))},${f1(b.y(r.closing))}`).join(" L");
+  const bArea = `M${f1(x(0))},${f1(b.y(0))} L${bLine} L${f1(x(n - 1))},${f1(b.y(0))} Z`;
+  const svg2 = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${b.g}` +
+    `<path d="${bArea}" fill="#3b6bef" fill-opacity="0.12"/>` +
+    `<path d="M${bLine}" fill="none" stroke="#3b6bef" stroke-width="2"/></svg>`;
+
+  const legend = `<div class="legend"><i style="background:#3b6bef"></i>${esc(t("chart.principal"))}` +
+    `<i style="background:#d97706"></i>${esc(t("chart.interest"))}</div>`;
+
+  return `<div class="charts">
+<div class="chart-card"><h3>${esc(t("chart.split"))}</h3>${svg1}${legend}</div>
+<div class="chart-card"><h3>${esc(t("chart.balance"))}</h3>${svg2}</div>
+</div>`;
+}
+
+const isMobileDevice = () =>
+  /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+  (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)); // iPad 桌面模式
+
+function buildPrintHtml({ rows, totals, eir, meta, data, t, lang, standalone = false }) {
   const h = columnLabels(t, true);
   const resolvedEir = typeof eir === "number" ? eir : computeEir(rows);
   const eirLabel = lang === "zh" ? "實際年利率 (EIR)" : "Effective Interest Rate (EIR)";
@@ -244,12 +319,15 @@ function buildPrintHtml({ rows, totals, eir, meta, data, t, lang }) {
     })
     .join("");
 
-  return `<!doctype html>
+    return `<!doctype html>
 <html lang="${lang === "zh" ? "zh-Hant" : "en"}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(t("sched.title"))}</title><style>${PRINT_CSS}</style></head><body>
+${standalone ? `<div class="no-print"><button onclick="window.print()">${lang === "zh" ? "列印 / 儲存為 PDF" : "Print / Save as PDF"}</button></div>` : ""}
 <h1>${esc(t("app.title"))} · ${esc(t("sched.title"))}</h1>
 <div class="grid">${info.map((i) => box(i)).join("")}</div>
 <div class="grid">${sums.map((s) => box(s, "hl")).join("")}</div>
+${buildChartsHtml(rows, t)}
 <table>
 <thead><tr><th class="c">${esc(h.no)}</th><th class="c">${esc(h.date)}</th><th>${esc(h.opening)}</th>
 <th>${esc(h.instalment)}</th><th>${esc(h.principal)}</th><th>${esc(h.interest)}</th><th>${esc(h.closing)}</th></tr></thead>
@@ -262,6 +340,21 @@ function buildPrintHtml({ rows, totals, eir, meta, data, t, lang }) {
 }
 
 export function printSchedule(args) {
+  // 手機：在新分頁開啟報表再列印（手機瀏覽器不支援列印 iframe，會印出整個網頁）
+  if (isMobileDevice()) {
+    const w = window.open("", "_blank"); // 必須在點擊事件中同步呼叫
+    if (w) {
+      w.document.open();
+      w.document.write(buildPrintHtml({ ...args, standalone: true }));
+      w.document.close();
+      setTimeout(() => {
+        try { w.focus(); w.print(); } catch { /* 使用者可按頁面上的按鈕 */ }
+      }, 600);
+      return;
+    }
+    // 彈出視窗被擋住時，退回 iframe 做法
+  }
+
   const iframe = document.createElement("iframe");
   iframe.setAttribute("aria-hidden", "true");
   iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
