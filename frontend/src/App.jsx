@@ -28,7 +28,12 @@ export default function App() {
     try {
       const data = await fetchSchedule(payload);
       setResult(data);
-      setMeta({ ...payload, startDate: extras.startDate ?? "",interestType: extras.interestType ?? "reducing", });
+      setMeta({
+        ...payload,
+        annualInterestRate: extras.rawRate ?? payload.annualInterestRate, // 顯示用原始利率（Flat 時是 5，不是換算值）
+        startDate: extras.startDate ?? "",
+        interestType: extras.interestType ?? "reducing",
+      });
       setRunId((n) => n + 1);
     } catch (err) {
       setResult(null);

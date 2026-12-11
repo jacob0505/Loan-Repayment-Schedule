@@ -63,7 +63,7 @@ export default function LoanForm({ onSubmit, loading, fieldErrors }) {
         annualInterestRate: Number(effectiveNominalRate.toFixed(6)),
         termMonths,
       },
-      { startDate: form.startDate, interestType: form.interestType } // 日期與計息方式只在前端使用
+      { startDate: form.startDate, interestType: form.interestType, rawRate } // 日期、計息方式與原始利率只在前端使用
     );
   };
 

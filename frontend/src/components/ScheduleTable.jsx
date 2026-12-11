@@ -20,7 +20,7 @@ const PAGE_SIZES =[12, 24, 60, 0]; // 0 = 全部
 export default function ScheduleTable({ data, meta }) {
   const { t, lang } = useI18n();
 
-  const rows = useMemo(() => buildRows(data, meta?.startDate), [data, meta?.startDate]);
+  const rows = useMemo(() => buildRows(data, meta?.startDate, meta), [data, meta]);
   const totals = useMemo(() => summarize(rows), [rows]);
   const eir = useMemo(() => computeEir(rows, meta?.interestType),[rows, meta?.interestType]);
   const nextIdx = useMemo(() => findNextIndex(rows), [rows]);
@@ -74,7 +74,7 @@ export default function ScheduleTable({ data, meta }) {
     {
       key: "eir",
       label: lang === "zh" ? "實際年利率 (EIR)" : "Effective Interest Rate (EIR)",
-      value: `${eir.toFixed(2)}%`,
+      value: `${eir.toFixed(4)}%`,
     },
   ];
 

@@ -45,10 +45,10 @@ export function formatDate(date, lang) {
  * 後端結果 -> 明細列。
  * 期初結餘 = 上一期的期末結餘（第一期 = 貸款額），所以不需要改後端。
  */
-export function buildRows(data, startDate) {
+export function buildRows(data, startDate, meta) {
   const start = parseDate(startDate);
   let opening = data.loanAmount;
-  return data.schedule.map((r, i) => {
+  const rows = data.schedule.map((r, i) => {
     const closing = Math.abs(r.balance) < 0.005 ? 0 : r.balance; // 最後一期必為 0.00
     const row = {
       index: i,
@@ -63,6 +63,28 @@ export function buildRows(data, startDate) {
     opening = closing;
     return row;
   });
+
+  // Flat Rate：總還款 = 貸款額 × (1 + 利率 × 年數)，前 n-1 期固定，最後一期補差額
+  if (meta?.interestType === "flat" && rows.length > 1) {
+    const r2 = (x) => Math.round(x * 100) / 100;
+    const n = rows.length;
+    const total = r2(data.loanAmount * (1 + (Number(meta.annualInterestRate) / 100) * (n / 12)));
+    const pmt = r2(total / n);
+    const lastPmt = r2(total - pmt * (n - 1));
+
+    rows.forEach((r, i) => {
+      r.payment = i === n - 1 ? lastPmt : pmt;
+    });
+
+    // 最後一期：本金 = 貸款額 - 前面各期本金；利息 = 還款額 - 本金
+    const prevPrincipal =
+      rows.slice(0, -1).reduce((acc, r) => acc + Math.round(r.principal * 100), 0) / 100;
+    const last = rows[n - 1];
+    last.principal = r2(data.loanAmount - prevPrincipal);
+    last.interest = r2(lastPmt - last.principal);
+    last.closing = 0;
+  }
+  return rows;
 }
 
 /** 累計本金 / 利息 / 還款總額（以「分」為單位加總，避免浮點誤差） */
