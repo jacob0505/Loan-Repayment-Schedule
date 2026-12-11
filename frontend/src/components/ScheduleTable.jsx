@@ -22,7 +22,7 @@ export default function ScheduleTable({ data, meta }) {
 
   const rows = useMemo(() => buildRows(data, meta?.startDate), [data, meta?.startDate]);
   const totals = useMemo(() => summarize(rows), [rows]);
-  const eir = useMemo(() => computeEir(rows), [rows]);
+  const eir = useMemo(() => computeEir(rows, meta?.interestType),[rows, meta?.interestType]);
   const nextIdx = useMemo(() => findNextIndex(rows), [rows]);
   const h = useMemo(() => columnLabels(t), [t]);
 

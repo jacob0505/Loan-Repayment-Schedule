@@ -75,9 +75,10 @@ export function summarize(rows) {
   };
 }
 
-/** 計算有效年利率 EIR (%)：與 Excel 的 =IRR(現金流,0)*12 相同
- *  從每期還款額折現反推「月 IRR」，再乘以 12（單利年化，不做複利）。 */
-export function computeEir(rows) {
+/** 計算有效年利率 EIR (%)
+ *  - flat（平息）：月 IRR × 12，與 Excel 的 =IRR(現金流,0)*12 相同
+ *  - reducing（餘額遞減）：月 IRR 複利 12 個月，(1+IRR)^12 - 1 */
+export function computeEir(rows, interestType = "reducing") {
   if (!rows.length) return 0;
   const principal = Number(rows[0].opening) || 0;
   if (principal <= 0) return 0;
@@ -99,9 +100,11 @@ export function computeEir(rows) {
     if (pv > principal) low = mid; // 折現後還比貸款額大 → 利率還不夠高
     else high = mid;
   }
-
   const monthlyIrr = (low + high) / 2;
-  return monthlyIrr * 12 * 100; // = IRR * 12
+
+  return interestType === "flat"
+    ? monthlyIrr * 12 * 100
+    : (Math.pow(1 + monthlyIrr, 12) - 1) * 100;
 }
 
 /** 下一期（今天或之後的第一個還款日）的位置；沒有填日期或已還完則回傳 -1 */

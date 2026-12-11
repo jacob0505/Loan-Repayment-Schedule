@@ -28,7 +28,7 @@ export default function App() {
     try {
       const data = await fetchSchedule(payload);
       setResult(data);
-      setMeta({ ...payload, startDate: extras.startDate ?? "" });
+      setMeta({ ...payload, startDate: extras.startDate ?? "",interestType: extras.interestType ?? "reducing", });
       setRunId((n) => n + 1);
     } catch (err) {
       setResult(null);
