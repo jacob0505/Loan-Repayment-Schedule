@@ -74,7 +74,7 @@ export default function ScheduleTable({ data, meta }) {
     {
       key: "eir",
       label: lang === "zh" ? "實際年利率 (EIR)" : "Effective Interest Rate (EIR)",
-      value: `${eir.toFixed(4)}%`,
+      value: `${eir.toFixed(5)}%`,
     },
   ];
 

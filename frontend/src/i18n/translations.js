@@ -1,11 +1,11 @@
 // 所有介面文字集中在這裡。要新增語言，複製一份 zh 或 en 再翻譯即可。
 export const translations = {
   zh: {
-    "app.title": "車貸還款計算機",
-    "app.subtitle": "車貸還款計劃表 · 遞減餘額法（Reducing Balance）",
+    "app.title": "貸款計算機",
+    "app.subtitle": "貸款還款明細 · 餘額遞減（Reducing Balance）",
 
     "form.title": "貸款資料",
-    "form.carPrice": "車價",
+    "form.carPrice": "售價",
     "form.downPayment": "首期",
     "form.rate": "年利率 (%)",
     "form.years": "貸款年期（年）",
@@ -90,11 +90,11 @@ export const translations = {
     "err.Max": "數值太大",
   },
   en: {
-    "app.title": "Car Loan Calculator",
-    "app.subtitle": "Car Loan Repayment Schedule · Reducing Balance",
+    "app.title": "Loan Calculator",
+    "app.subtitle": "Loan Repayment Schedule · Reducing Balance",
 
     "form.title": "Loan details",
-    "form.carPrice": "Car price",
+    "form.carPrice": "Selling Price",
     "form.downPayment": "Down payment",
     "form.rate": "Annual interest rate (%)",
     "form.years": "Loan term (years)",
@@ -170,7 +170,7 @@ export const translations = {
     "err.NETWORK": "Cannot reach the server. Please check that the backend is running (on Render's free tier the first request can take 30–60 seconds).",
     "err.SERVER": "Server error ({status})",
     "err.VALIDATION": "Invalid input",
-    "err.DOWN_PAYMENT_TOO_HIGH": "Down payment must be less than the car price",
+    "err.DOWN_PAYMENT_TOO_HIGH": "Down payment must be less than the selling price",
     "err.NotNull": "Required",
     "err.Positive": "Must be greater than 0",
     "err.PositiveOrZero": "Cannot be negative",

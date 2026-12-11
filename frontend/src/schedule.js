@@ -76,7 +76,6 @@ export function buildRows(data, startDate, meta) {
       r.payment = i === n - 1 ? lastPmt : pmt;
     });
 
-    // 最後一期：本金 = 貸款額 - 前面各期本金；利息 = 還款額 - 本金
     const prevPrincipal =
       rows.slice(0, -1).reduce((acc, r) => acc + Math.round(r.principal * 100), 0) / 100;
     const last = rows[n - 1];
@@ -225,13 +224,13 @@ function buildPrintHtml({ rows, totals, eir, meta, data, t, lang }) {
     [t("form.years"), t("sched.termMonths", { n: meta.termMonths })],
     [t("sched.firstPayment"), formatDate(rows[0]?.date, lang)],
     [t("summary.monthly"), money(data.monthlyPayment)],
-    [eirLabel, `${resolvedEir.toFixed(2)}%`],
+    
   ];
   const sums = [
     [t("sched.totalPrincipal"), money(totals.principal)],
     [t("sched.totalInterest"), money(totals.interest)],
     [t("sched.totalPayment"), money(totals.payment)],
-    [eirLabel, `${resolvedEir.toFixed(2)}%`],
+    [eirLabel, `${resolvedEir.toFixed(5)}%`],
   ];
   const box = ([label, value], cls = "") =>
     `<div class="${cls}"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`;
