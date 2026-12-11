@@ -75,34 +75,33 @@ export function summarize(rows) {
   };
 }
 
-/** 計算複利有效年利率 EIR (%)：從每期還款額折現反推月利率，再 12 個月複利年化 */
+/** 計算有效年利率 EIR (%)：與 Excel 的 =IRR(現金流,0)*12 相同
+ *  從每期還款額折現反推「月 IRR」，再乘以 12（單利年化，不做複利）。 */
 export function computeEir(rows) {
   if (!rows.length) return 0;
   const principal = Number(rows[0].opening) || 0;
   if (principal <= 0) return 0;
 
-  const totalPaid = rows.reduce((sum, r) => sum + (Number(r.payment) || 0), 0);
+  const payments = rows.map((r) => Number(r.payment) || 0);
+  const totalPaid = payments.reduce((a, b) => a + b, 0);
   if (totalPaid <= principal) return 0;
 
   let low = 0;
   let high = 1;
-  for (let iter = 0; iter < 60; iter++) {
+  for (let iter = 0; iter < 100; iter++) {
     const mid = (low + high) / 2;
     let pv = 0;
     let discount = 1;
-    for (let i = 0; i < rows.length; i++) {
+    for (let i = 0; i < payments.length; i++) {
       discount *= 1 + mid;
-      pv += (Number(rows[i].payment) || 0) / discount;
+      pv += payments[i] / discount;
     }
-    if (pv > principal) {
-      low = mid;
-    } else {
-      high = mid;
-    }
+    if (pv > principal) low = mid; // 折現後還比貸款額大 → 利率還不夠高
+    else high = mid;
   }
 
-  const monthlyRate = (low + high) / 2;
-  return (Math.pow(1 + monthlyRate, 12) - 1) * 100;
+  const monthlyIrr = (low + high) / 2;
+  return monthlyIrr * 12 * 100; // = IRR * 12
 }
 
 /** 下一期（今天或之後的第一個還款日）的位置；沒有填日期或已還完則回傳 -1 */
